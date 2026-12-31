@@ -1,6 +1,6 @@
 # 峰哥 VPS · 服务器故障排查
 
-先看脚本 `停止：` 后面的原因，再在这里找对应条目。修好后**重跑同一个阶段**。
+日常体检只运行 `bash "$SKILL/scripts/local/remote.sh" bwg check`。出现待查先核对目标，识别到旧版时按 [原有服务器与换机](../SKILL.md#原有服务器与换机) 处理。下面的维护操作仅用于已确认版本及获得授权的修复。部署阶段失败时，先查明原因，再重跑对应阶段。
 
 ## 登录阶段（connect.sh）
 
@@ -17,9 +17,9 @@
 
 **ssh 名称已被占用**：`~/.ssh/config` 里同名条目指向了别的服务器。换一个名称，不要改动原条目。
 
-**密码登录成功，但密钥登录报 `Permission denied (password)`**：服务商的系统镜像在 `sshd_config` 里写了 `PubkeyAuthentication no`（括号里只列出 password，说明服务器根本不接受密钥）。connect.sh 用密码登录时会自动检测并改成 `yes`（原文件备份为 `sshd_config.bak-xxd-pubkey`，`sshd -t` 检查通过才重载）。登录用户不是 root 时改不了，请用户在服务商后台把它打开。
+**密码登录成功，但密钥登录报 `Permission denied (password)`**：服务商的系统镜像在 `sshd_config` 里写了 `PubkeyAuthentication no`（括号里只列出 password，说明服务器根本不接受密钥）。connect.sh 用密码登录时会自动检测并改成 `yes`（原文件备份为 `sshd_config.bak-fengge-pubkey`，`sshd -t` 检查通过才重载）。登录用户不是 root 时改不了，请用户在服务商后台把它打开。
 
-**服务商后台重装系统后，原来的 ssh 名称连不上**：重装会换主机密钥，SSH 端口也可能变。先 `ssh-keygen -R IP`（非 22 端口用 `ssh-keygen -R "[IP]:端口"`）删掉旧主机密钥；端口变了就把 `~/.ssh/config` 里这个名称那一段的 `Port` 改成新端口（connect.sh 看到名称已存在且 IP 相同时不会改写配置），再用新密码重跑 connect.sh。
+**服务商后台重装系统后，原来的 ssh 名称连不上**：重装会换主机密钥，SSH 端口也可能变。先 `ssh-keygen -R IP`（非 22 端口用 `ssh-keygen -R "[IP]:端口"`）删掉旧主机密钥；端口变了就请从服务商控制台核对新端口与主机指纹。为重装后的机器使用新别名运行 connect.sh，保留旧别名和密钥备份。
 
 ## init
 
@@ -43,8 +43,8 @@
 
 - **规则下载不完整**：服务器暂时访问不了 GitHub。过几分钟重跑 `sub`；已经下载成功的文件会保留。
 - **订阅里的规则与本机镜像不一致**：某个上游改了文件格式。把 `files/clash-template.yaml` 里对应规则集的 `behavior` 改成实际格式（`domain` / `ipcidr` / `classical`），重跑 `xui` 和 `sub`。
-- **更新了 skill 之后想让老服务器用上新规则**：先 `upload`，再重跑 `sub`。`sub` 会把新模板写进 3x-ui，只重载订阅服务，节点不断线；客户端下次更新订阅就生效。
-- **微信图片发不出去 / 一直转圈**：确认订阅里有 `IP-ASN,132203,DIRECT` 这一条（老部署按上一条重跑 `sub`），客户端更新订阅后重启微信。
+- **同版本部署需要手工更新规则**：先 `upload`，再重跑 `sub`。`sub` 会把新模板写进 3x-ui，只重载订阅服务，节点不断线；客户端下次更新订阅就生效。
+- **微信图片发不出去 / 一直转圈**：确认订阅里有 `IP-ASN,132203,DIRECT` 这一条（新版部署按上一条重跑 `sub`），客户端更新订阅后重启微信。
 
 ## 客户端
 
@@ -52,7 +52,7 @@
 1. 对照[设备连接指南](../../../docs/客户端与使用建议.md)核对格式。Clash Verge Rev 和 FlClash 导入 **Clash YAML**，Shadowrocket 和 v2rayN 导入 **Shadowrocket** 节点订阅。
 2. 在同一订阅里换另一个节点（Reality ↔ TLS）试试。
 3. 确认 Clash Verge Rev 或 FlClash 使用支持 Reality 的 Mihomo 内核，并已选中最新的配置。
-4. 在服务器上跑 `xxd-vps verify`，看节点结构那一项是否 PASS。
+4. 需要核对节点结构时，经确认后在新版服务器运行 `fengge-vps verify` 查看节点结构项。此操作会写验收报告。
 
 **旧客户端报 `yaml: unmarshal errors ... cannot unmarshal !!seq into string`** 时，先确认客户端支持 Mihomo 的配置字段。Clash Verge Rev 和 FlClash 用 Clash YAML 那行，v2rayN 用 Shadowrocket 那行的节点订阅。
 
@@ -69,16 +69,16 @@
 - 检查本地链路：Wi-Fi 是否 5 GHz、网线 / 路由器 LAN 口是否掉到百兆（`ethtool` 或路由器后台看协商速率）、路由器 CPU 是否跑满。
 - 服务器侧：`ssh 名称 'sysctl -n net.ipv4.tcp_congestion_control'` 应显示 `bbr`。
 
-**Google Play 里的应用一直「等待中」或更新失败**：多半是国行手机。Play 给国行手机分配北京、上海、广州的 Google 缓存节点（`rr*---sn-2x3|ni5|j5o*****.xn--ngstr-lra8j.com`，也有 `gvt1.com`、`googlevideo.com`、`xn--ngstr-cn-8za9o.com`），这些节点从境外服务器连不上（TCP 通、TLS 握手无回应），必须国内直连。新模板用一条 `DOMAIN-REGEX` 让它们直连。旧服务器先 `upload` 再重跑 `sub`（`sync_clash_rules` 写入新模板，只 SIGHUP 3x-ui，Xray 不断线），客户端更新订阅。**不要让用户切「全局」模式**，那样这些节点也走代理，更连不上。排查时看客户端「连接」页：更新时出现 `sn-2x3`/`sn-ni5`/`sn-j5o` 的地址走代理并超时，就是这个原因；海外版系统的手机走 Google 海外节点，不受影响。
+**Google Play 里的应用一直「等待中」或更新失败**：多半是国行手机。Play 给国行手机分配北京、上海、广州的 Google 缓存节点（`rr*---sn-2x3|ni5|j5o*****.xn--ngstr-lra8j.com`，也有 `gvt1.com`、`googlevideo.com`、`xn--ngstr-cn-8za9o.com`），这些节点从境外服务器连不上（TCP 通、TLS 握手无回应），必须国内直连。新模板用一条 `DOMAIN-REGEX` 让它们直连。新版同系列服务器可先 `upload` 再重跑 `sub`（`sync_clash_rules` 写入新模板，只 SIGHUP 3x-ui，Xray 不断线），客户端更新订阅。**不要让用户切「全局」模式**，那样这些节点也走代理，更连不上。排查时看客户端「连接」页：更新时出现 `sn-2x3`/`sn-ni5`/`sn-j5o` 的地址走代理并超时，就是这个原因；海外版系统的手机走 Google 海外节点，不受影响。
 
-**浏览器打开订阅地址提示"不是私密连接"**：证书不对或过期。`ssh 名称 'xxd-vps verify'` 看证书项；如果续期失败，查 `journalctl -u xxd-vps-cert-renew`，通常是 80 端口被安全组拦了。
+**浏览器打开订阅地址提示"不是私密连接"**：证书不对或过期。`bash "$SKILL/scripts/local/remote.sh" 名称 check` 看证书项；如果续期失败，查 `journalctl -u fengge-vps-cert-renew`，通常是 80 端口被安全组拦了。
 
 **AI 网站加载慢或解析超时** 时，检查当前订阅是否启用了规则模式。核对 `AI-人工智能` 选中的节点、客户端日志里的解析错误和自定义 DNS 覆写。备份配置后，换回未叠加自定义规则的订阅复测。
 
 ## CLIProxyAPI
 
 - **管理中心打得开但调用模型失败 / 模型列表为空**：还没添加上游账号或供应商 Key，这是正常的。
-- **用户在管理中心换了 API Key，登录信息文件和自检还是旧 Key**：老服务器上的工具只认安装时生成的那把。先 `upload` 再 `save`：新工具从 `/etc/cliproxyapi/config.yaml` 读现在的 Key（可能有好几把，都会写进文件），`verify` 也用它检查。
+- **用户在管理中心换了 API Key，登录信息文件和自检还是旧 Key**：使用此次部署对应的工具运行 `save`，无需上传。新版从 `/etc/cliproxyapi/config.yaml` 读现在的 Key（可能有好几把，都会写进文件），`verify` 也用它检查。
 - **内存紧张**：`systemctl show cli-proxy-api -p MemoryCurrent`，`journalctl -k --since '24 hours ago' | grep -i oom`。1 GB 内存的机器建议升级到 2 GB；不要给服务加 `MemoryMax`。
 - **自动更新情况**：`journalctl -u cliproxy-auto-update -n 30`；状态文件 `/var/lib/cliproxy-auto-update/last-run.json`。看到 `ROLLBACK verified` 表示新版本没通过健康检查，已经自动换回旧版。
 

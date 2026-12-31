@@ -113,6 +113,19 @@ cp -R fengge-vps/skills/fengge-computer ~/.codex/skills/
 
 手机请按[设备连接指南](docs/客户端与使用建议.md)操作。核对浏览器和应用是否按预期连接时，请参阅[出口、DNS 与 WebRTC 排查](docs/Clash-Verge-WebRTC泄露修复手册.md)。
 
+## 检查连接与换机
+
+先在同一台设备、同一网络打开[峰哥网络自检](https://fengge-check.momo9981.chatgpt.site/)，再按需复核。
+
+| 要核对的内容 | 检测入口 | 如何判断 |
+| --- | --- | --- |
+| Claude | [峰哥连接检查](https://fengge-check.momo9981.chatgpt.site/?mode=claude) · [Net.Coffee 第三方检测](https://ip.net.coffee/claude/) | 先看两个页面显示的出口是否相同，再比较标记。风险分无法预测账号状态。 |
+| 名称解析与实时通信 | [DNS](https://fengge-check.momo9981.chatgpt.site/?mode=dns) · [WebRTC](https://fengge-check.momo9981.chatgpt.site/?mode=webrtc) | 对比解析器、浏览器公网候选和网页出口。未取得候选时先检查浏览器策略和网络。 |
+| 个人服务器 | [国内三网与海外节点](https://fengge-check.momo9981.chatgpt.site/?mode=fromcn) | 只测试自己管理的公网地址。目标和结果会公开，TCP 443 有响应仅说明该端口可达。 |
+| 更换电脑 | [换机恢复清单](https://fengge-check.momo9981.chatgpt.site/howto/restore/) | 先加密备份订阅、SSH 密钥、个人规则与客户端设置。新机通过验证前保留旧机。 |
+
+第三方页面会接收浏览器请求。请勿在检测页粘贴订阅、密码、SSH 私钥或 API Key。
+
 ## 出差前的建议
 
 - **出发前配好，并测试一遍**。到了网络受限的地方，下载项目、打开 AI 工具都可能变困难。
@@ -121,6 +134,14 @@ cp -R fengge-vps/skills/fengge-computer ~/.codex/skills/
 - 线路只给自己和家人用，不要分享给别人。
 
 ## 以后要检查服务器
+
+已有 SSH 别名时，在本仓库根目录执行以下命令，将 `bwg` 换成自己的别名。
+
+```bash
+bash skills/fengge-vps/scripts/local/remote.sh bwg check
+```
+
+此命令只检查服务、监听端口、定时器、证书和备份。无需上传或替换部署工具。初装的完整验收和日常只读检查分开使用。旧服务器继续使用现有配置，换电脑无需重新部署。重新导出账号文件时会保留同名旧文件，并给新文件添加编号。
 
 把下面这段发给 AI（`bwg` 换成你的名字）：
 

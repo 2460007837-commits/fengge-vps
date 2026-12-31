@@ -2,13 +2,13 @@
 """峰哥 VPS 服务器部署工具。
 
 在一台全新的 Debian / Ubuntu VPS 上以 root 运行。每个阶段都可重复执行：已完成的部分会跳过，
-失败后修好原因再跑同一个阶段即可。凭据只写入 /etc/xxd-vps/credentials.json（0600），
+失败后修好原因再跑同一个阶段即可。凭据只写入 /etc/fengge-vps/credentials.json（0600），
 除 `export` 外，任何阶段都不会把密码、Key、订阅路径打印到终端。
 
-    python3 xxd-vps.py init --ip 1.2.3.4 --alias bwg --timezone America/Los_Angeles
-    python3 xxd-vps.py all          # base → cert → xui → sub → cliproxy → maint → verify
-    python3 xxd-vps.py verify
-    python3 xxd-vps.py export       # 仅在把输出重定向到本机文件时使用
+    python3 fengge-vps.py init --ip 1.2.3.4 --alias bwg --timezone America/Los_Angeles
+    python3 fengge-vps.py all          # base → cert → xui → sub → cliproxy → maint → verify
+    python3 fengge-vps.py verify
+    python3 fengge-vps.py export       # 仅在把输出重定向到本机文件时使用
 """
 import argparse, base64, datetime, hashlib, http.client, ipaddress, json, os, pathlib, re, secrets
 import shutil, signal, socket, sqlite3, ssl, string, subprocess, sys, tarfile, tempfile, time, urllib.error
@@ -16,12 +16,12 @@ import urllib.parse, urllib.request, uuid, zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 FILES = HERE / 'files'
-ETC = pathlib.Path('/etc/xxd-vps')
+ETC = pathlib.Path('/etc/fengge-vps')
 DEPLOY = ETC / 'deploy.json'
 CREDS = ETC / 'credentials.json'
-OPT = pathlib.Path('/opt/xxd-vps')
-RULES = pathlib.Path('/var/lib/xxd-vps/rules')
-BACKUPS = pathlib.Path('/var/backups/xxd-vps')
+OPT = pathlib.Path('/opt/fengge-vps')
+RULES = pathlib.Path('/var/lib/fengge-vps/rules')
+BACKUPS = pathlib.Path('/var/backups/fengge-vps')
 XUI = pathlib.Path('/usr/local/x-ui')
 XUI_DB = pathlib.Path('/etc/x-ui/x-ui.db')
 CERTBOT = OPT / 'certbot'
@@ -40,16 +40,16 @@ XRAY_ASSET = {'amd64': ('Xray-linux-64.zip', '8195d909f1109b8f3d99eefe401a3c451d
 
 PORT = {'panel': 53998, 'sub': 2096, 'cliproxy': 8318, 'reality': 443, 'tls': 2443, 'http': 80,
         'xui_sub': 2095, 'sub_proxy': 2097, 'cliproxy_local': 8317, 'reality_target': 8443}
-UA = 'xxd-vps/1'
+UA = 'fengge-vps/1'
 
 
 # ---------------------------------------------------------------- helpers
 def say(msg):
-    print('[xxd-vps] ' + msg, flush=True)
+    print('[fengge-vps] ' + msg, flush=True)
 
 
 def die(msg):
-    print('[xxd-vps] 停止：' + msg, file=sys.stderr, flush=True)
+    print('[fengge-vps] 停止：' + msg, file=sys.stderr, flush=True)
     sys.exit(2)
 
 
@@ -59,7 +59,7 @@ def run(cmd, check=True, quiet=False, timeout=600, env=None, input=None):
     if check and p.returncode:
         tail = (p.stderr or p.stdout).strip().splitlines()[-5:]
         die(f'{pathlib.Path(cmd[0]).name} 退出码 {p.returncode}\n' + '\n'.join(tail))
-    if not quiet and p.stdout.strip() and os.environ.get('XXD_VERBOSE'):
+    if not quiet and p.stdout.strip() and os.environ.get('FENGGE_VERBOSE'):
         print(p.stdout.strip())
     return p
 
@@ -233,6 +233,9 @@ def cmd_init(a):
     # 只操作用户指定的这台服务器
     if a.ip not in local_ipv4s() and public_ipv4() != a.ip:
         die(f'这台机器的公网 IP 不是 {a.ip}，可能连错了服务器')
+    for candidate in ETC.parent.glob('*-vps'):
+        if candidate != ETC and any((candidate / file).exists() for file in ('deploy.json', 'credentials.json', 'sub-proxy.json')):
+            die('检测到其他版本的配置，已停止初始化。请用现有 SSH 别名运行只读体检。')
     if DEPLOY.exists():
         old = load(DEPLOY)
         if old['ip'] != a.ip:
@@ -306,10 +309,10 @@ def cmd_base(a):
 
     say('网络调优（BBR + fq）')
     run(['modprobe', 'tcp_bbr'], check=False)
-    write('/etc/sysctl.d/99-xxd-vps.conf', SYSCTL)
-    run(['sysctl', '-p', '/etc/sysctl.d/99-xxd-vps.conf'], check=False)
+    write('/etc/sysctl.d/99-fengge-vps.conf', SYSCTL)
+    run(['sysctl', '-p', '/etc/sysctl.d/99-fengge-vps.conf'], check=False)
 
-    for user, home in (('cliproxy', str(CPA_STATE)), ('xxd-sub', '/var/lib/xxd-vps-sub')):
+    for user, home in (('cliproxy', str(CPA_STATE)), ('fengge-sub', '/var/lib/fengge-vps-sub')):
         if subprocess.run(['id', user], capture_output=True).returncode:
             run(['useradd', '--system', '--home-dir', home, '--shell', '/usr/sbin/nologin', user])
 
@@ -329,7 +332,7 @@ def cmd_base(a):
     text = main.read_text()
     if not re.search(r'^\s*Include\s+/etc/ssh/sshd_config\.d/\*\.conf', text, re.M):
         write(main, 'Include /etc/ssh/sshd_config.d/*.conf\n' + text, 0o644)
-    write('/etc/ssh/sshd_config.d/01-xxd-vps.conf', SSHD_DROPIN, 0o644)
+    write('/etc/ssh/sshd_config.d/01-fengge-vps.conf', SSHD_DROPIN, 0o644)
     run(['sshd', '-t'])
     eff = run(['sshd', '-T'], quiet=True).stdout.lower()
     if 'passwordauthentication no' not in eff or 'kbdinteractiveauthentication no' not in eff:
@@ -371,7 +374,7 @@ def cmd_cert(a):
     pathlib.Path('/var/www/acme').mkdir(parents=True, exist_ok=True)
     for p in ('/etc/nginx/sites-enabled/default',):
         pathlib.Path(p).unlink(missing_ok=True)
-    write('/etc/nginx/sites-available/xxd-vps-acme', f"""server {{
+    write('/etc/nginx/sites-available/fengge-vps-acme', f"""server {{
     listen 80 default_server;
     server_name {ip};
     access_log off;
@@ -379,9 +382,9 @@ def cmd_cert(a):
     location / {{ return 404; }}
 }}
 """)
-    link = pathlib.Path('/etc/nginx/sites-enabled/xxd-vps-acme')
+    link = pathlib.Path('/etc/nginx/sites-enabled/fengge-vps-acme')
     if not link.exists():
-        link.symlink_to('/etc/nginx/sites-available/xxd-vps-acme')
+        link.symlink_to('/etc/nginx/sites-available/fengge-vps-acme')
     nginx_reload()
 
     say('Certbot 5.x（独立虚拟环境，不用系统旧版）')
@@ -403,9 +406,9 @@ def cmd_cert(a):
     else:
         say('IP 证书已存在且有效')
 
-    hook = pathlib.Path('/etc/letsencrypt/renewal-hooks/deploy/20-xxd-vps')
+    hook = pathlib.Path('/etc/letsencrypt/renewal-hooks/deploy/20-fengge-vps')
     write(hook, '#!/bin/sh\nset -eu\nnginx -t\nsystemctl reload nginx\nsystemctl try-restart x-ui.service\n', 0o755)
-    unit('xxd-vps-cert-renew.service', f"""[Unit]
+    unit('fengge-vps-cert-renew.service', f"""[Unit]
 Description=Renew the trusted IP certificate
 Wants=network-online.target
 After=network-online.target nginx.service
@@ -413,7 +416,7 @@ After=network-online.target nginx.service
 Type=oneshot
 ExecStart={CERTBOT}/bin/certbot -q renew --no-random-sleep-on-renew
 """)
-    unit('xxd-vps-cert-renew.timer', """[Unit]
+    unit('fengge-vps-cert-renew.timer', """[Unit]
 Description=Check IP certificate renewal every six hours
 [Timer]
 OnCalendar=*-*-* 00,06,12,18:00:00 UTC
@@ -423,17 +426,17 @@ Persistent=true
 WantedBy=timers.target
 """)
     systemctl('daemon-reload')
-    systemctl('enable', '--now', 'xxd-vps-cert-renew.timer')
+    systemctl('enable', '--now', 'fengge-vps-cert-renew.timer')
 
     full, key = cert_paths(ip)
     say('Nginx：订阅 2096、Reality 回落 127.0.0.1:8443、CLIProxyAPI 8318')
-    write('/etc/nginx/conf.d/xxd-vps-websocket.conf',
-          'map $http_upgrade $xxd_connection_upgrade { default upgrade; "" close; }\n')
+    write('/etc/nginx/conf.d/fengge-vps-websocket.conf',
+          'map $http_upgrade $fengge_connection_upgrade { default upgrade; "" close; }\n')
     tls = f"""    ssl_certificate {full};
     ssl_certificate_key {key};
     ssl_protocols TLSv1.2 TLSv1.3;
     access_log off;"""
-    write('/etc/nginx/sites-available/xxd-vps', f"""# Reality 回落目标：未通过 Reality 认证的连接看到的是本机真实的 IP 证书站点
+    write('/etc/nginx/sites-available/fengge-vps', f"""# Reality 回落目标：未通过 Reality 认证的连接看到的是本机真实的 IP 证书站点
 server {{
     listen 127.0.0.1:{PORT['reality_target']} ssl;
     server_name {ip};
@@ -463,7 +466,7 @@ server {{
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto https;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $xxd_connection_upgrade;
+        proxy_set_header Connection $fengge_connection_upgrade;
         proxy_buffering off;
         proxy_request_buffering off;
         proxy_read_timeout 3600s;
@@ -471,9 +474,9 @@ server {{
     }}
 }}
 """)
-    link = pathlib.Path('/etc/nginx/sites-enabled/xxd-vps')
+    link = pathlib.Path('/etc/nginx/sites-enabled/fengge-vps')
     if not link.exists():
-        link.symlink_to('/etc/nginx/sites-available/xxd-vps')
+        link.symlink_to('/etc/nginx/sites-available/fengge-vps')
     RULES.mkdir(parents=True, exist_ok=True)
     nginx_reload()
     mark('cert', certbot=ver)
@@ -510,7 +513,7 @@ class Panel:
 def install_xui():
     ar = arch()
     name = f'x-ui-linux-{ar}.tar.gz'
-    with tempfile.TemporaryDirectory(prefix='xxd-xui-') as td:
+    with tempfile.TemporaryDirectory(prefix='fengge-xui-') as td:
         td = pathlib.Path(td)
         say(f'下载 3x-ui {XUI_VERSION}（SHA-256 校验）')
         download(f'https://github.com/MHSanaei/3x-ui/releases/download/{XUI_VERSION}/{name}', td / name)
@@ -539,7 +542,7 @@ def pin_xray():
     if XRAY_VERSION.lstrip('v') in first:
         return
     asset, digest = XRAY_ASSET[ar]
-    with tempfile.TemporaryDirectory(prefix='xxd-xray-') as td:
+    with tempfile.TemporaryDirectory(prefix='fengge-xray-') as td:
         td = pathlib.Path(td)
         say(f'固定 Xray 内核为 {XRAY_VERSION}（兼容 Shadowrocket 与 Mihomo）')
         download(f'https://github.com/XTLS/Xray-core/releases/download/{XRAY_VERSION}/{asset}', td / asset)
@@ -674,7 +677,7 @@ def cmd_xui(a):
     systemctl('enable', '--now', 'x-ui')
     wait_panel(ip, c['panel_path'])
 
-    out = run([str(XUI / 'x-ui'), 'setting', '-getApiToken', '-tokenName', 'xxd-vps-deploy'],
+    out = run([str(XUI / 'x-ui'), 'setting', '-getApiToken', '-tokenName', 'fengge-vps-deploy'],
               quiet=True, timeout=60).stdout
     m = re.search(r'apiToken:\s*(\S+)', out)
     if not m:
@@ -823,9 +826,9 @@ def cmd_sub(a):
     for f in (FILES / 'rules').iterdir():
         shutil.copy2(f, RULES / f.name)
         (RULES / f.name).chmod(0o644)
-    shutil.copy2(FILES / 'xxd-vps-refresh-rules', '/usr/local/sbin/xxd-vps-refresh-rules')
-    os.chmod('/usr/local/sbin/xxd-vps-refresh-rules', 0o755)
-    p = run(['/usr/local/sbin/xxd-vps-refresh-rules'], check=False, timeout=900)
+    shutil.copy2(FILES / 'fengge-vps-refresh-rules', '/usr/local/sbin/fengge-vps-refresh-rules')
+    os.chmod('/usr/local/sbin/fengge-vps-refresh-rules', 0o755)
+    p = run(['/usr/local/sbin/fengge-vps-refresh-rules'], check=False, timeout=900)
     if p.returncode:
         die('规则下载不完整：' + p.stdout.strip().splitlines()[-1])
     if any(l.startswith('WARN') for l in p.stdout.splitlines()):
@@ -839,22 +842,22 @@ def cmd_sub(a):
            'reset_day': d.get('reset_day'), 'upstream': f"http://127.0.0.1:{PORT['xui_sub']}", 'upstream_host': ip,
            'paths': [c['sub_path'], c['json_path'], c['clash_path']], 'profile_title': d['alias'],
            'count': d.get('traffic_count', 'both')}
-    write(ETC / 'sub-proxy.json', json.dumps(cfg, indent=2), 0o640, owner=('root', 'xxd-sub'))
+    write(ETC / 'sub-proxy.json', json.dumps(cfg, indent=2), 0o640, owner=('root', 'fengge-sub'))
     ETC.chmod(0o711)
     (OPT / 'sub-proxy').mkdir(parents=True, exist_ok=True)
     shutil.copy2(FILES / 'sub-proxy.py', OPT / 'sub-proxy/server.py')
-    unit('xxd-vps-sub.service', f"""[Unit]
+    unit('fengge-vps-sub.service', f"""[Unit]
 Description=Subscription front with traffic usage display
 After=network-online.target x-ui.service
 Wants=network-online.target x-ui.service
 [Service]
-User=xxd-sub
-Group=xxd-sub
+User=fengge-sub
+Group=fengge-sub
 ExecStart=/usr/bin/python3 {OPT}/sub-proxy/server.py
 Restart=always
 RestartSec=3
 UMask=0077
-StateDirectory=xxd-vps-sub
+StateDirectory=fengge-vps-sub
 StateDirectoryMode=0700
 NoNewPrivileges=true
 PrivateTmp=true
@@ -868,8 +871,8 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 WantedBy=multi-user.target
 """)
     systemctl('daemon-reload')
-    systemctl('enable', 'xxd-vps-sub')
-    systemctl('restart', 'xxd-vps-sub')
+    systemctl('enable', 'fengge-vps-sub')
+    systemctl('restart', 'fengge-vps-sub')
     time.sleep(2)
     check_subscriptions(d, c, fatal=True)
     bad = rule_problems(served_clash(d, c))
@@ -899,7 +902,7 @@ def check_subscriptions(d, c, fatal=False):
 
 
 # ---------------------------------------------------------------- CLIProxyAPI
-CPA_CONFIG = """# CLIProxyAPI — generated by xxd-vps. Nginx terminates HTTPS on {public_port}; the service listens locally.
+CPA_CONFIG = """# CLIProxyAPI — generated by fengge-vps. Nginx terminates HTTPS on {public_port}; the service listens locally.
 config-version: 8
 server:
   host: 127.0.0.1
@@ -962,7 +965,7 @@ def cmd_cliproxy(a):
         tag = rel['tag_name']
         name = f"CLIProxyAPI_{tag[1:]}_linux_{ {'amd64': 'amd64', 'arm64': 'aarch64'}[arch()] }.tar.gz"
         digest = asset_digest(rel, name)
-        with tempfile.TemporaryDirectory(prefix='xxd-cpa-') as td:
+        with tempfile.TemporaryDirectory(prefix='fengge-cpa-') as td:
             td = pathlib.Path(td)
             say(f'下载 CLIProxyAPI {tag}（SHA-256 校验）')
             download(f'https://github.com/router-for-me/CLIProxyAPI/releases/download/{tag}/{name}', td / name)
@@ -984,7 +987,7 @@ def cmd_cliproxy(a):
     if not html.exists():
         rel = github_latest('router-for-me/Cli-Proxy-API-Management-Center')
         digest = asset_digest(rel, 'management.html')
-        with tempfile.TemporaryDirectory(prefix='xxd-cpamc-') as td:
+        with tempfile.TemporaryDirectory(prefix='fengge-cpamc-') as td:
             tmp = pathlib.Path(td) / 'management.html'
             say(f"下载 Management Center {rel['tag_name']}")
             download(f"https://github.com/router-for-me/Cli-Proxy-API-Management-Center/releases/download/{rel['tag_name']}/management.html", tmp)
@@ -1089,16 +1092,16 @@ Unit=cliproxy-auto-update.service
 [Install]
 WantedBy=timers.target
 """)
-    unit('xxd-vps-rules.service', """[Unit]
+    unit('fengge-vps-rules.service', """[Unit]
 Description=Refresh local rule mirror
 Wants=network-online.target
 After=network-online.target
 [Service]
 Type=oneshot
 UMask=0022
-ExecStart=/usr/local/sbin/xxd-vps-refresh-rules
+ExecStart=/usr/local/sbin/fengge-vps-refresh-rules
 """)
-    unit('xxd-vps-rules.timer', """[Unit]
+    unit('fengge-vps-rules.timer', """[Unit]
 Description=Daily rule mirror refresh
 [Timer]
 OnCalendar=daily
@@ -1113,18 +1116,18 @@ WantedBy=timers.target
         if (OPT / 'tool').exists():
             shutil.rmtree(OPT / 'tool')
         shutil.copytree(HERE, OPT / 'tool')
-    tool = pathlib.Path('/usr/local/sbin/xxd-vps')
+    tool = pathlib.Path('/usr/local/sbin/fengge-vps')
     tool.unlink(missing_ok=True)
-    tool.symlink_to(OPT / 'tool/xxd-vps.py')
-    (OPT / 'tool/xxd-vps.py').chmod(0o755)
-    unit('xxd-vps-backup.service', """[Unit]
+    tool.symlink_to(OPT / 'tool/fengge-vps.py')
+    (OPT / 'tool/fengge-vps.py').chmod(0o755)
+    unit('fengge-vps-backup.service', """[Unit]
 Description=Daily configuration backup
 [Service]
 Type=oneshot
 UMask=0077
-ExecStart=/usr/local/sbin/xxd-vps backup
+ExecStart=/usr/local/sbin/fengge-vps backup
 """)
-    unit('xxd-vps-backup.timer', """[Unit]
+    unit('fengge-vps-backup.timer', """[Unit]
 Description=Daily configuration backup
 [Timer]
 OnCalendar=*-*-* 03:15:00
@@ -1134,7 +1137,7 @@ Persistent=true
 WantedBy=timers.target
 """)
     systemctl('daemon-reload')
-    for t in ('cliproxy-auto-update.timer', 'xxd-vps-rules.timer', 'xxd-vps-backup.timer'):
+    for t in ('cliproxy-auto-update.timer', 'fengge-vps-rules.timer', 'fengge-vps-backup.timer'):
         systemctl('enable', '--now', t)
     p = run(['/usr/local/sbin/cliproxy-auto-update', '--check'], check=False, timeout=300)
     if p.returncode:
@@ -1144,10 +1147,10 @@ WantedBy=timers.target
     say('maint 完成')
 
 
-BACKUP_PATHS = ['etc/xxd-vps', 'etc/cliproxyapi', 'etc/cliproxy-auto-update', 'etc/nginx/sites-available',
-                'etc/nginx/conf.d', 'etc/letsencrypt', 'etc/ssh/sshd_config.d', 'etc/sysctl.d/99-xxd-vps.conf',
+BACKUP_PATHS = ['etc/fengge-vps', 'etc/cliproxyapi', 'etc/cliproxy-auto-update', 'etc/nginx/sites-available',
+                'etc/nginx/conf.d', 'etc/letsencrypt', 'etc/ssh/sshd_config.d', 'etc/sysctl.d/99-fengge-vps.conf',
                 'etc/ufw', 'etc/systemd/system', 'var/lib/cliproxyapi/auth', 'var/lib/cliproxyapi/plugins',
-                'var/lib/xxd-vps/rules-state.json', 'usr/local/x-ui/bin/config.json']
+                'var/lib/fengge-vps/rules-state.json', 'usr/local/x-ui/bin/config.json']
 
 
 def cmd_backup(a):
@@ -1155,7 +1158,7 @@ def cmd_backup(a):
     BACKUPS.chmod(0o700)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     dest = BACKUPS / f'config-{stamp}.tar.gz'
-    with tempfile.TemporaryDirectory(prefix='xxd-backup-') as td:
+    with tempfile.TemporaryDirectory(prefix='fengge-backup-') as td:
         snap = pathlib.Path(td) / 'x-ui.db'
         if XUI_DB.exists():
             with sqlite3.connect(f'file:{XUI_DB}?mode=ro', uri=True) as src, sqlite3.connect(str(snap)) as dst:
@@ -1184,9 +1187,9 @@ def cmd_verify(a):
     def check(name, ok, hint=''):
         rows.append((name, bool(ok), hint))
 
-    for u in ('x-ui', 'nginx', 'cli-proxy-api', 'xxd-vps-sub'):
+    for u in ('x-ui', 'nginx', 'cli-proxy-api', 'fengge-vps-sub'):
         check(f'服务 {u}', active(u))
-    for t in ('xxd-vps-cert-renew.timer', 'cliproxy-auto-update.timer', 'xxd-vps-rules.timer', 'xxd-vps-backup.timer'):
+    for t in ('fengge-vps-cert-renew.timer', 'cliproxy-auto-update.timer', 'fengge-vps-rules.timer', 'fengge-vps-backup.timer'):
         check(f'定时器 {t}', active(t))
     check('IP 证书有效（含本机 IP，剩余超过 1 天）', cert_ok(ip))
     listening = run(['ss', '-Hlnt'], quiet=True).stdout
@@ -1252,7 +1255,7 @@ def cmd_verify(a):
 # 订阅与账号导出。输出包含访问凭据，请只保存到自己的受限文件中。
 def cmd_export(a):
     if sys.stdout.isatty() and not a.force:
-        die('export 会输出全部密码和 Key，请重定向到本机文件，例如：ssh 别名 "xxd-vps export" > 登录信息.md')
+        die('export 会输出全部密码和 Key，请在本机通过 remote.sh 别名 save 安全保存')
     labels = json.loads((FILES / 'export-labels.json').read_text())
     if a.lang not in labels:
         die('不支持的语言：' + a.lang + '（可选：' + ', '.join(labels) + '）')
@@ -1326,14 +1329,14 @@ def cmd_traffic(a):
         write(DEPLOY, json.dumps(d, indent=2, ensure_ascii=False), 0o600)
         cfg = load(ETC / 'sub-proxy.json')
         cfg['count'] = a.count
-        write(ETC / 'sub-proxy.json', json.dumps(cfg, indent=2), 0o640, owner=('root', 'xxd-sub'))
+        write(ETC / 'sub-proxy.json', json.dumps(cfg, indent=2), 0o640, owner=('root', 'fengge-sub'))
     if a.used_gb is not None:
         if a.used_gb < 0:
             die('--used-gb 不能是负数')
         write(ETC / 'traffic-calibration.json', json.dumps({'id': secrets.token_hex(6), 'at': int(time.time()),
-              'used_bytes': int(a.used_gb * 1024 ** 3)}), 0o640, owner=('root', 'xxd-sub'))
+              'used_bytes': int(a.used_gb * 1024 ** 3)}), 0o640, owner=('root', 'fengge-sub'))
     if a.count or a.used_gb is not None:
-        systemctl('restart', 'xxd-vps-sub')
+        systemctl('restart', 'fengge-vps-sub')
         time.sleep(2)
     used, total, reset = shown_usage(load(CREDS))
     say(f"计费方式：{COUNT_NAMES[d.get('traffic_count', 'both')]}；客户端显示：已用 {used:.2f} / {total:.0f} GB，下次重置 {reset}")
@@ -1348,7 +1351,7 @@ def cmd_kiwivm(a):
         die('请先完成 sub 阶段')
     if a.remove:
         path.unlink(missing_ok=True)
-        systemctl('restart', 'xxd-vps-sub')
+        systemctl('restart', 'fengge-vps-sub')
         return say('已取消 KiwiVM 读数，订阅用量改回本机网卡统计')
     try:
         k = json.loads(sys.stdin.read())
@@ -1359,7 +1362,7 @@ def cmd_kiwivm(a):
         die('VEID 应为数字，API Key 应以 private_ 开头')
     url = 'https://api.64clouds.com/v1/getServiceInfo?' + urllib.parse.urlencode({'veid': veid, 'api_key': key})
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'xxd-vps-sub/1.0'}), timeout=15) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'fengge-vps-sub/1.0'}), timeout=15) as r:
             j = json.load(r)
     except Exception as e:
         die('连不上 KiwiVM API：' + type(e).__name__)
@@ -1367,8 +1370,8 @@ def cmd_kiwivm(a):
         die('KiwiVM 拒绝了这组 VEID / API Key（错误码 ' + str(j.get('error')) + '）')
     if d['ip'] not in (j.get('ip_addresses') or []):
         die('这组 VEID 对应的不是这台服务器（IP 不一致）')
-    write(path, json.dumps({'veid': veid, 'api_key': key}), 0o640, owner=('root', 'xxd-sub'))
-    systemctl('restart', 'xxd-vps-sub')
+    write(path, json.dumps({'veid': veid, 'api_key': key}), 0o640, owner=('root', 'fengge-sub'))
+    systemctl('restart', 'fengge-vps-sub')
     m = j.get('monthly_data_multiplier') or 1
     used, total = int(j['data_counter']) * m / 1024 ** 3, int(j['plan_monthly_data']) * m / 1024 ** 3
     reset = datetime.datetime.fromtimestamp(int(j['data_next_reset'])).strftime('%Y-%m-%d %H:%M')

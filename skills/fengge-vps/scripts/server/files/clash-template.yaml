@@ -383,7 +383,7 @@ rule-providers:
     type: http
     behavior: domain
     url: https://{{SERVER_IP}}:2096/rules/openai.yaml
-    path: ./ruleset/xxd-openai.yaml
+    path: ./ruleset/fengge-openai.yaml
     interval: 86400
     proxy: DIRECT
     format: yaml
@@ -391,7 +391,7 @@ rule-providers:
     type: http
     behavior: domain
     url: https://{{SERVER_IP}}:2096/rules/claude.yaml
-    path: ./ruleset/xxd-claude.yaml
+    path: ./ruleset/fengge-claude.yaml
     interval: 86400
     proxy: DIRECT
     format: yaml
@@ -399,7 +399,7 @@ rule-providers:
     type: http
     behavior: domain
     url: https://{{SERVER_IP}}:2096/rules/gemini.yaml
-    path: ./ruleset/xxd-gemini.yaml
+    path: ./ruleset/fengge-gemini.yaml
     interval: 86400
     proxy: DIRECT
     format: yaml
@@ -407,7 +407,7 @@ rule-providers:
     type: http
     behavior: domain
     url: https://{{SERVER_IP}}:2096/rules/google.yaml
-    path: ./ruleset/xxd-google.yaml
+    path: ./ruleset/fengge-google.yaml
     interval: 86400
     proxy: DIRECT
     format: yaml
@@ -415,7 +415,7 @@ rule-providers:
     type: http
     behavior: domain
     url: https://{{SERVER_IP}}:2096/rules/youtube.yaml
-    path: ./ruleset/xxd-youtube.yaml
+    path: ./ruleset/fengge-youtube.yaml
     interval: 86400
     proxy: DIRECT
     format: yaml
@@ -423,7 +423,7 @@ rule-providers:
     type: http
     behavior: classical
     url: https://{{SERVER_IP}}:2096/rules/direct-lite.yaml
-    path: ./ruleset/xxd-direct-lite.yaml
+    path: ./ruleset/fengge-direct-lite.yaml
     interval: 86400
     proxy: DIRECT
     format: yaml
@@ -431,7 +431,7 @@ rule-providers:
     type: http
     behavior: ipcidr
     url: https://{{SERVER_IP}}:2096/rules/cncidr.yaml
-    path: ./ruleset/xxd-cncidr.yaml
+    path: ./ruleset/fengge-cncidr.yaml
     interval: 86400
     proxy: DIRECT
     format: yaml

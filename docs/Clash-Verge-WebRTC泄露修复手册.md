@@ -6,6 +6,19 @@
 
 如果浏览器和客户端显示的出口不一致，先确定出现差异的具体请求。每次只调整一个设置，按相同条件复测。请勿把订阅地址、完整 IP、密钥或未脱敏日志发给别人。
 
+## 检查连接与换机
+
+先在同一台设备、同一网络打开[峰哥网络自检](https://fengge-check.momo9981.chatgpt.site/)，再按需复核。
+
+| 要核对的内容 | 检测入口 | 如何判断 |
+| --- | --- | --- |
+| Claude | [峰哥连接检查](https://fengge-check.momo9981.chatgpt.site/?mode=claude) · [Net.Coffee 第三方检测](https://ip.net.coffee/claude/) | 先看两个页面显示的出口是否相同，再比较标记。风险分无法预测账号状态。 |
+| 名称解析与实时通信 | [DNS](https://fengge-check.momo9981.chatgpt.site/?mode=dns) · [WebRTC](https://fengge-check.momo9981.chatgpt.site/?mode=webrtc) | 对比解析器、浏览器公网候选和网页出口。未取得候选时先检查浏览器策略和网络。 |
+| 个人服务器 | [国内三网与海外节点](https://fengge-check.momo9981.chatgpt.site/?mode=fromcn) | 只测试自己管理的公网地址。目标和结果会公开，TCP 443 有响应仅说明该端口可达。 |
+| 更换电脑 | [换机恢复清单](https://fengge-check.momo9981.chatgpt.site/howto/restore/) | 先加密备份订阅、SSH 密钥、个人规则与客户端设置。新机通过验证前保留旧机。 |
+
+第三方页面会接收浏览器请求。请勿在检测页粘贴订阅、密码、SSH 私钥或 API Key。
+
 ## 先确认网页通过哪条线路
 
 1. 记下当前订阅名称、模式和选中的策略组，确认没有同时启动两个个人代理客户端。
