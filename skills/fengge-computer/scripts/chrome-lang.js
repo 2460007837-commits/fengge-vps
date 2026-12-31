@@ -1,6 +1,6 @@
 // osascript -l JavaScript chrome-lang.js profiles <Local State>
 // osascript -l JavaScript chrome-lang.js read  <Preferences>
-// osascript -l JavaScript chrome-lang.js write <Preferences> <fallback language, e.g. zh-CN>
+// osascript -l JavaScript chrome-lang.js write <Preferences> <fallback language, e.g. zh-CN> --confirm
 // Puts English first in a Chromium profile's languages, keeping the others after it. Chrome keeps the user's list in
 // intl.selected_languages and rebuilds intl.accept_languages from it at startup, so both are set. Only those strings
 // change; the rest of the file is left byte for byte. The browser must be closed.
@@ -39,6 +39,7 @@ function run(argv) {
   const now = intl(text, "selected_languages") || intl(text, "accept_languages");
   if (cmd === "read") return now;
 
+  if (cmd !== "write" || argv[3] !== "--confirm") throw new Error("explicit confirmation required");
   const rest = (now || fallback || "").split(",").map((x) => x.trim()).filter((x) => x && !/^en(-|$)/i.test(x));
   const want = ["en-US", "en", ...rest].join(",");
   let out = put(text, "selected_languages", want);

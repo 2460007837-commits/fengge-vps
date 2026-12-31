@@ -6,16 +6,14 @@
 
 > 在全新 VPS 上使用。部署会改动 SSH、防火墙和服务配置。先核对目标服务器，保留服务商控制台的登录方式，避免误操作。已有同方案部署请使用下方的维护流程。
 
-**海外出差前，把工作要用的网络先配好、试一遍。** 租一台服务器（VPS），可以让 Codex 帮你配置。住处有能上网的网口、允许接自己的路由器时，带上 R4S 和无线路由器。电脑和手机连自己的 Wi-Fi 就能共用一套规则。只有酒店 Wi-Fi 或手机流量时，提前在随身设备上配好备用连接。
+**已拿到「订阅和账号」文件？** 直接打开[电脑和手机连接指南](docs/客户端与使用建议.md)。每台设备单独导入订阅，切换 Wi-Fi 或手机流量后仍可使用同一份配置。
 
-## 配好之后你有什么
+## 部署后可以使用什么
 
-- **一条自己的线路**：电脑、手机、路由器都能用。有主、备两个节点，一个连不上自动换另一个。
-- **订阅自带分流规则**。R4S 按规则决定哪些网站用住处的网络直连，哪些通过你的服务器访问。
-- **CLIProxyAPI**：自己的 API 接口和管理后台，会自动更新到最新版。
-  - 仅连接允许此种接入方式的服务和账号。请核对服务商的最新使用条款，勿将 Claude 订阅账号接入 CLIProxyAPI。
-- **安全**：服务器只能用你电脑上的密钥登录；用正规 HTTPS 证书，打开不会报"不安全"。
-- **基本不用管**：证书、规则、CLIProxyAPI 自动更新，配置每天自动备份。
+- **电脑和手机连接**。Clash Verge Rev 和 FlClash 可导入带分流规则的 Clash YAML，自动切换主用和备用节点。Shadowrocket 和 v2rayN 使用另一行节点订阅。
+- **SSH 密钥登录**。确认密钥可用后关闭密码登录，保留服务商的控制台登录方式，方便紧急恢复。
+- **CLIProxyAPI 管理中心**。新部署不包含上游账号，需要使用接口时再配置。仅连接允许此种接入方式的服务和账号，请核对服务商的最新使用条款，勿将 Claude 订阅账号接入 CLIProxyAPI。
+- **日常维护**。脚本配置证书续期、规则刷新、CLIProxyAPI 更新和每日备份。3x-ui 和 Xray 保持固定版本。
 
 ## 使用本地压缩包
 
@@ -30,13 +28,15 @@ Codex 是 OpenAI 出的 AI 应用，用 ChatGPT 付费账号登录。装在**你
 - **新手**：装桌面版。Windows 在「Microsoft Store」（微软商店）搜 **Codex** 安装；Mac 到 [Codex 官网](https://openai.com/codex/) 下载。打开后用 ChatGPT 账号登录。
 - **老手**：用命令行版 [Codex](https://github.com/openai/codex)。已经装好的，在终端里运行 `codex`，直接对话就行。
 
-没有 ChatGPT 账号也能做，[教程网站](https://vps.xiaoxiaodong.ai/guide/3-deploy/) 第 3 步有「自己照着敲」的路线。
+也可以使用能在本机执行命令的 Claude Code。手动操作可参照[服务器配置步骤](skills/fengge-vps/SKILL.md)，逐项替换命令中的示例参数。
 
 ### 2. 买一台服务器
 
 准备一台有独立公网 IPv4 的新 VPS。使用 Ubuntu 22.04 及以上或 Debian 12 及以上。机房、流量、内存和计费周期请按实际需求选择。
 
-若选用 **Ubuntu 24.04**，搬瓦工下单时选不了，开通后在 KiwiVM 后台重装一次（[怎么换](https://vps.xiaoxiaodong.ai/guide/2-buy-server/#把系统换成-ubuntu)），重装后用新的 root 密码。然后在后台记下三样东西：**服务器 IP、root 密码（或密钥文件）、SSH 端口**。搬瓦工再记下 **VEID 和 API Key**（在 KiwiVM 左侧菜单的「API」页，[怎么找](https://vps.xiaoxiaodong.ai/howto/traffic-and-ip/)），客户端显示的流量就和后台一致。
+如果新服务器的系统不受支持，先在服务商控制台选择兼容版本。**重装会覆盖服务器数据**。已有数据时请先备份，确认目标和备份无误后再继续。搬瓦工用户可在 KiwiVM 的 Install new OS 中选择系统，具体选项见[系统与登录排查](skills/fengge-vps/references/troubleshooting.md)。
+
+在本机保管好服务器 IP、SSH 端口、初始密码或登录密钥。搬瓦工的 VEID 和 API Key 仅在选用官方流量统计时需要，可在 KiwiVM 的 API 页面查看。
 
 买完不用登录服务器，也不用在上面装任何东西，下一步交给 Codex。
 
@@ -46,10 +46,10 @@ Codex 是 OpenAI 出的 AI 应用，用 ChatGPT 付费账号登录。装在**你
 
 ```text
 请按「峰哥 VPS」方案配置我新买的服务器。
-只操作下方指定的 VPS，不要访问或登录我的软路由，不要索取软路由密码或备份。
+只操作下方指定的 VPS。不要在聊天中索取或显示实际密码、私钥、API Key 和订阅地址。
 
 方案地址：https://github.com/2460007837-commits/fengge-vps
-请先把这个项目下载到本机，完整阅读 skills/fengge-vps/SKILL.md，
+请使用我指定的本地目录，若未提供目录就先下载项目。完整阅读 skills/fengge-vps/SKILL.md，
 严格按里面的步骤和规则，用项目里的脚本完成部署和验收。
 如果你不能在我的电脑上执行命令，请直接告诉我，不要让我一条条手动敲命令。
 
@@ -76,7 +76,7 @@ AI 下载不了项目时，手动[下载 ZIP](https://github.com/2460007837-comm
 
 完成后，桌面上会多一个文件 `我的服务器-你的名字-订阅和账号.md`，里面有：
 
-- 软路由用的 **OpenClash / Mihomo (Clash YAML)** 订阅地址和 iPhone、v2rayN 用的 **Shadowrocket** 订阅地址。
+- Clash Verge Rev 和 FlClash 用的 **Clash YAML** 订阅地址，以及 iPhone、iPad 和 v2rayN 用的 **Shadowrocket** 节点订阅地址。
 - 3x-ui 面板的地址、账号、密码；
 - CLIProxyAPI 管理后台地址、登录 Key、API 地址和 API Key。
 
@@ -94,45 +94,30 @@ cp -R fengge-vps/skills/fengge-computer ~/.claude/skills/
 cp -R fengge-vps/skills/fengge-computer ~/.codex/skills/
 ```
 
-以后对 AI 说"用 fengge-vps 帮我配置新买的服务器"就行，它会自己问你要服务器信息。也可以说“用峰哥 VPS 帮我配置新买的服务器”。想把电脑调到检测站 100 分，就说"用 fengge-computer 帮我把电脑调到 100 分"（测试中）。
+完成后重启 AI 助手。部署时可说「用峰哥 VPS 帮我配置新买的服务器」。排查本机网络时可说「用 fengge-computer 检查电脑网络，只检查，修改前先征得我的同意」。
 
 </details>
 
-### 4. 用 R4S 软路由上网
+### 4. 在电脑和手机上连接
 
-**先把自己的 YAML 文件下载到电脑。** 打开桌面的「订阅和账号」，复制 OpenClash 那一行的网址，粘贴到浏览器地址栏，按回车。[看图下载或找回文件](https://vps.xiaoxiaodong.ai/guide/3-deploy/#怎么获取-yaml-文件)。
+打开本机的「订阅和账号」文件。**每台设备只需选下面一行**，完整网址请只粘贴到对应客户端。
 
-- **[安装系统](https://vps.xiaoxiaodong.ai/howto/r4s/)**。下载[两个配套文件](https://vps.xiaoxiaodong.ai/howto/r4s/#r4s-downloads)。解压 `R4S.zip`，用 Etcher 把 `R4S.img` 写入一张可以清空的 TF 卡。
-- **自己登录，导入配套设置**。先停止能操作电脑或浏览器的 AI 任务。不要授权 AI 登录路由器或接管已登录的后台。WAN 保持断开，用电脑临时接 R4S 的 LAN 口。登录后，在「恢复配置」上传未解压的 `R4S-setup.tar.gz`。设置包只用于刚装好配套系统的 NanoPi R4S。重启确认后退出后台。
-- **接入设备**。把刚才接电脑的那头网线改插自己无线路由器的 WAN 口。先在家试接。R4S 的 WAN 接主路由器的 LAN，自己的无线路由器先只连电脑。[按住处的条件选接法](https://vps.xiaoxiaodong.ai/howto/r4s/#5-在住处接好网线)。
-- **[上传 YAML，启用 OpenClash](https://vps.xiaoxiaodong.ai/howto/openclash/)**。自己登录 R4S，打开「服务 → OpenClash」，点「添加配置 → 上传文件」。选自己的 `.yaml` 文件，点「添加配置」，再点「切换并启用」。看到绿色「运行中」后，到「系统 → 管理权 → 路由器密码」改好 R4S 的登录密码。退出后用新密码登录一次，再退出后台。关掉其他代理，核对出口 IP。
-- **[用电脑试试 ChatGPT](https://vps.xiaoxiaodong.ai/howto/r4s/#r4s-chatgpt)**。退出电脑上的代理软件，关掉浏览器代理扩展，断开个人 VPN。发一句「你好」。打不开或收不到回复，就在 R4S 后台点「系统 → 重启 → 执行重启」，重启一次软路由。等 OpenClash 显示「运行中」再试。能正常对话后，建议彻底卸载电脑上的 Clash Verge Rev 等个人代理软件，删除浏览器里的代理扩展。保留 R4S 上的 OpenClash。
+| 设备 | 客户端 | 复制哪一行 |
+| --- | --- | --- |
+| Windows、macOS、Linux | Clash Verge Rev | Clash YAML |
+| iPhone、iPad | Shadowrocket | Shadowrocket |
+| 安卓 | FlClash | Clash YAML |
+| 电脑备选 | v2rayN | Shadowrocket |
 
-**从旧教程换过来？** 本项目不再推荐 Clash Verge Rev。旧文件里带 OpenClash 的那行订阅网址可以沿用，不用重装 VPS。接好 R4S 后，关掉电脑上旧的系统代理和 TUN，再测出口 IP。
+以电脑为例，在 Clash Verge Rev 的「订阅」页导入网址，选中新配置。选择「规则」模式，在「代理」中确认 `PROXY-代理` 使用 `AUTO-自动切换`，再打开「系统代理」。访问一个应当通过 VPS 的网页，在客户端的「连接」中核对实际命中的规则和节点。
 
-没有可用网口或没带软路由时，按[单台设备连接教程](https://vps.xiaoxiaodong.ai/guide/4-clients/#没有可用网口怎么办)操作。
-
-导入后打开[网络自检](https://check.xiaoxiaodong.ai/)，十几秒查完你的网络像不像一个洛杉矶本地用户，满分 100 分。最要紧的是没有泄露：「DNS 没有泄露，且能查到 IP」「WebRTC 没有泄露，且能查到 IP」两项都拿到分（WebRTC 电脑上看）。
-
-**没到 100 分，又不想自己改？（测试中）** 先通过软路由或客户端连上线路，再把下面这段话发给电脑上的 Codex。它会列出需要调整的时区、浏览器语言和 IPv6 设置，等你同意后再改，最后到检测站复查。
-
-```text
-请按「峰哥 VPS」方案，把我这台电脑调到网络自检 100 分。
-
-方案地址：https://github.com/2460007837-commits/fengge-vps
-请先把这个项目下载到本机，完整阅读 skills/fengge-computer/SKILL.md，
-严格按里面的步骤和规则，用项目里的脚本检查和修改。
-改任何设置之前，先把要改的清单告诉我，等我同意。
-如果你不能在我的电脑上执行命令，请直接告诉我，不要让我一条条手动敲命令。
-```
-
-更多设置见[用 R4S 软路由上网](./docs/客户端与使用建议.md)。
+手机请按[设备连接指南](docs/客户端与使用建议.md)操作。核对浏览器和应用是否按预期连接时，请参阅[出口、DNS 与 WebRTC 排查](docs/Clash-Verge-WebRTC泄露修复手册.md)。
 
 ## 出差前的建议
 
 - **出发前配好，并测试一遍**。到了网络受限的地方，下载项目、打开 AI 工具都可能变困难。
 - 给要带出门的设备配好单独连接。断开家里的 Wi-Fi，用手机流量或热点确认两个节点都能连。
-- 同一台服务器，换个地方、换家运营商，速度可能不一样，这很正常。哪里连不上，先换个网络试试（酒店 Wi-Fi、手机流量、换运营商）；都不行的话，多半是这个 IP 在当地被限制了，找服务商换个新 IP 就好。
+- 如果只能在某个网络上使用，请分别检查本地网络、客户端连接记录和 VPS 运行状态。记录脱敏后的错误提示，按[故障排查](skills/fengge-vps/references/troubleshooting.md)定位。
 - 线路只给自己和家人用，不要分享给别人。
 
 ## 以后要检查服务器

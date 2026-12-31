@@ -25,7 +25,7 @@
 
 - **公网 IP 不是用户给的 IP**：连错了服务器，或者 IP 抄错了。停下来和用户核对，不要加参数强行继续。
 - **检测到已有 3x-ui 数据库**：这台机器装过别的面板。如果用户确认这是刚买的机器、上面没有要保留的东西，请他在服务商后台把系统重装为 Ubuntu 24.04 LTS，再从 connect 开始。
-- **系统不支持**：只支持 Ubuntu 22.04+ / Debian 12+。请用户在后台重装系统，搬瓦工开通时的默认系统多半就是这种情况。搬瓦工的步骤：KiwiVM 首页点 Stop 关机 → 左侧 Install new OS → 选 Ubuntu 24.04（x86_64）→ 勾选同意 → Reload → 几分钟后页面显示新 root 密码和 SSH 端口（只显示一次，让用户抄下）→ 状态回到 Running（没有就点 Start）。其他商家在服务器详情页找 Reinstall / Rebuild。图文版：[操作图解](https://vps.xiaoxiaodong.ai/howto/reinstall-os/)。重装后按上面"重装系统后连不上"一条清旧主机密钥，再用新密码重跑 connect.sh。
+- **系统不支持**：只支持 Ubuntu 22.04+ / Debian 12+。**重装会覆盖数据。** 请用户先核对目标、做好备份并验证恢复方式，再自行在后台重装。搬瓦工的步骤：KiwiVM 首页点 Stop 关机 → 左侧 Install new OS → 选 Ubuntu 24.04（x86_64）→ 勾选同意 → Reload → 几分钟后页面显示新 root 密码和 SSH 端口（只显示一次，让用户抄下）→ 状态回到 Running（没有就点 Start）。其他商家在服务器详情页找 Reinstall / Rebuild。重装后按上面"重装系统后连不上"一条清旧主机密钥，再用新密码重跑 connect.sh。
 
 ## cert：IP 证书申请失败
 
@@ -49,19 +49,19 @@
 ## 客户端
 
 **导入订阅后连不上**
-1. Clash 类客户端用 **Clash 订阅**，Shadowrocket 用 **Shadowrocket 订阅**，不要混用。
+1. 对照[设备连接指南](../../../docs/客户端与使用建议.md)核对格式。Clash Verge Rev 和 FlClash 导入 **Clash YAML**，Shadowrocket 和 v2rayN 导入 **Shadowrocket** 节点订阅。
 2. 在同一订阅里换另一个节点（Reality ↔ TLS）试试。
-3. 确认 OpenClash 使用支持 Reality 的 Mihomo（Meta）内核，已选用最新下载的配置。
+3. 确认 Clash Verge Rev 或 FlClash 使用支持 Reality 的 Mihomo 内核，并已选中最新的配置。
 4. 在服务器上跑 `xxd-vps verify`，看节点结构那一项是否 PASS。
 
-**旧客户端报 `yaml: unmarshal errors ... cannot unmarshal !!seq into string`** 时，先确认客户端支持 Mihomo 的配置字段。OpenClash 用 Clash YAML 那行，v2rayN 用 Shadowrocket 那行的节点订阅。
+**旧客户端报 `yaml: unmarshal errors ... cannot unmarshal !!seq into string`** 时，先确认客户端支持 Mihomo 的配置字段。Clash Verge Rev 和 FlClash 用 Clash YAML 那行，v2rayN 用 Shadowrocket 那行的节点订阅。
 
-**检测网站提示 WebRTC 泄露** 时，先确认设备走的是哪条线路。软路由检查默认网关、OpenClash 的 UDP 转发和分流规则。电脑单独连接时检查客户端是否启用了 TUN。按 [WebRTC 排查](https://vps.xiaoxiaodong.ai/howto/webrtc-leak/) 复测，不要禁用 WebRTC。
+**WebRTC 测试中出现意外的公网 IP** 时，先对照客户端的实际连接记录，再按[浏览器与客户端排查步骤](../../../docs/Clash-Verge-WebRTC泄露修复手册.md)检查 UDP、IPv6 和分流规则。
 
 **国内连不上（超时），国外网络正常**
-- 先在用户电脑上测：`curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 https://IP:2096/`。超时说明用户的网络到这个 IP 不通，与配置无关。
+- 先在用户电脑上测：`curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 https://IP:2096/`。超时时排查目标 IP、端口、服务器监听和防火墙，再换网络交叉测试。
 - 分别用 Wi-Fi、手机流量、不同运营商测试。只有某个运营商不通，多半是线路问题。
-- 这种情况换配置、换域名都解决不了，只能联系服务商换 IP 或换线路更好的套餐。
+- 如已排除服务和配置问题，携带脱敏测试结果向服务商咨询。
 
 **速度比别人慢很多**
 - 先确认单位：Fast.com 显示 Mbps，下载工具常显示 MB/s（1 MB/s ≈ 8 Mbps）。
@@ -73,7 +73,7 @@
 
 **浏览器打开订阅地址提示"不是私密连接"**：证书不对或过期。`ssh 名称 'xxd-vps verify'` 看证书项；如果续期失败，查 `journalctl -u xxd-vps-cert-renew`，通常是 80 端口被安全组拦了。
 
-**OpenClash 里 AI 网站很慢或解析超时**：订阅给 AI 域名配置了 1.1.1.1 / 8.8.8.8 的 DoH，并靠 `respect-rules` 让这些查询走代理。OpenClash 会强制关闭 `respect-rules`，查询就变成直连海外 DoH，在部分网络会超时。遇到时，在 OpenClash 的配置覆写里删掉这些 AI 域名的 `nameserver-policy` 条目，只保留 `rule-set:cn-domain`。
+**AI 网站加载慢或解析超时** 时，检查当前订阅是否启用了规则模式。核对 `AI-人工智能` 选中的节点、客户端日志里的解析错误和自定义 DNS 覆写。备份配置后，换回未叠加自定义规则的订阅复测。
 
 ## CLIProxyAPI
 

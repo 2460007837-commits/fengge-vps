@@ -264,7 +264,7 @@ def cmd_init(a):
             'uuid_clash': str(uuid.uuid4()), 'uuid_mobile': str(uuid.uuid4()),
             'short_id': secrets.token_hex(8),
             'reality_name': f'{name}-Reality', 'tls_name': f'{name}-TLS',
-            'email_clash': f'{name}-openclash', 'email_mobile': f'{name}-shadowrocket',
+            'email_clash': f'{name}-clash', 'email_mobile': f'{name}-shadowrocket',
             'cliproxy_management_key': rand(32), 'cliproxy_api_key': 'sk-' + rand(40),
         })
         say('已为这台服务器生成全新的独立凭据（不会显示在终端）')
@@ -630,7 +630,7 @@ def wait_panel(ip, path, seconds=60):
 
 
 def xray_layout_problem(c):
-    """Reality: OpenClash 身份带 vision、Shadowrocket 身份不带；TLS 入口都不带 flow；空 SNI 可用；出站只走 IPv4。"""
+    """Reality: Clash 身份带 vision、Shadowrocket 身份不带；TLS 入口都不带 flow；空 SNI 可用；出站只走 IPv4。"""
     try:
         conf = json.loads((XUI / 'bin/config.json').read_text())
     except (OSError, ValueError):
@@ -717,7 +717,7 @@ def cmd_xui(a):
                                                'settings': {'fingerprint': 'chrome'}}},
             'sniffing': sniff})
     ids = [int(by_port[PORT['reality']]['id']), int(by_port[PORT['tls']]['id'])]
-    for email, cid, sub, flow, note in ((c['email_clash'], c['uuid_clash'], c['sub_id_clash'], 'xtls-rprx-vision', 'OpenClash / Mihomo (Clash YAML)'),
+    for email, cid, sub, flow, note in ((c['email_clash'], c['uuid_clash'], c['sub_id_clash'], 'xtls-rprx-vision', 'Clash Verge Rev / Mihomo (Clash YAML)'),
                                          (c['email_mobile'], c['uuid_mobile'], c['sub_id_mobile'], '', 'Shadowrocket')):
         found = api.call('GET', 'clients/get/' + urllib.parse.quote(email))
         if found.get('success'):
@@ -1206,7 +1206,7 @@ def cmd_verify(a):
     except Exception:
         check('3x-ui 面板 HTTPS 可打开', False)
     subs = check_subscriptions(d, c)
-    check('OpenClash / Mihomo 订阅（含两个节点和 AI 分流组）', subs['clash'])
+    check('Clash Verge Rev / Mihomo 订阅（含两个节点和 AI 分流组）', subs['clash'])
     check('Shadowrocket 订阅（两条 vless 链接）', subs['shadowrocket'])
     try:
         bad = rule_problems(served_clash(d, c))
@@ -1274,7 +1274,7 @@ def cmd_export(a):
 
 | {L['use']} | {L['url']} |
 | --- | --- |
-| OpenClash / Mihomo (Clash YAML) | `{sub}{c['clash_path']}{c['sub_id_clash']}` |
+| Clash Verge Rev / Mihomo (Clash YAML) | `{sub}{c['clash_path']}{c['sub_id_clash']}` |
 | {L['mobile']} | `{sub}{c['sub_path']}{c['sub_id_mobile']}` |
 
 {nodes}

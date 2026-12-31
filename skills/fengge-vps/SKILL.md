@@ -1,6 +1,6 @@
 ---
 name: fengge-vps
-description: 按峰哥 VPS 方案，把一台全新的 Debian / Ubuntu VPS 配置成自用代理节点 + CLIProxyAPI 服务器：ssh 名称免密登录、3x-ui（Reality 443 + TLS 2443）、OpenClash / Mihomo / Shadowrocket 订阅与 AI 分流、Let's Encrypt IP 证书自动续期、CLIProxyAPI 与 30 分钟自动更新、SSH/防火墙加固、备份与验收。用户只需提供服务器 IP、SSH 登录方式和想用的 ssh 名称。Use when the user runs /fengge-vps or $fengge-vps, or asks to 配置服务器、部署 VPS、搭节点、装 3x-ui、装 CLIProxyAPI、复刻峰哥的服务器方案、新买的搬瓦工/DMIT 配一下、以后 ssh xxx 能登录, or to re-check / repair a server set up this way.
+description: 按峰哥 VPS 方案，把一台全新的 Debian / Ubuntu VPS 配置成自用代理节点 + CLIProxyAPI 服务器：ssh 名称免密登录、3x-ui（Reality 443 + TLS 2443）、Clash YAML / Shadowrocket 订阅与 AI 分流、Let's Encrypt IP 证书自动续期、CLIProxyAPI 与 30 分钟自动更新、SSH/防火墙加固、备份与验收。用户只需提供服务器 IP、SSH 登录方式和想用的 ssh 名称。Use when the user runs /fengge-vps or $fengge-vps, or asks to 配置服务器、部署 VPS、搭节点、装 3x-ui、装 CLIProxyAPI、复刻峰哥的服务器方案、新买的搬瓦工/DMIT 配一下、以后 ssh xxx 能登录, or to re-check / repair a server set up this way.
 ---
 
 # 峰哥 VPS
@@ -17,7 +17,7 @@ description: 按峰哥 VPS 方案，把一台全新的 Debian / Ubuntu VPS 配�
 
 ## 必须遵守
 
-1. **只操作用户这次给的这台服务器。** 不要通过浏览器、SSH 或接口访问用户的软路由，不要索取路由器管理密码、私钥或备份。只向用户说明如何自行操作。不登录、不读取、不修改任何其他服务器；`~/.ssh/config` 里已有的条目一律不动。
+1. **只操作用户这次给的这台服务器。** 不要接管其他设备或已登录的后台，不要索取其他设备的管理密码、私钥或备份。不登录、不读取、不修改任何其他服务器；`~/.ssh/config` 里已有的条目一律不动。
 2. **不在对话里显示任何秘密。** 密码、私钥、面板密码、订阅地址、CLIProxyAPI Key 都不要打印、复述或写进命令参数。脚本已经避免输出它们；登录信息只通过 `remote.sh save` 写进本机文件，你只告诉用户文件路径。
 3. **每台服务器独立生成凭据。** 不复制别的服务器的数据库、UUID、Reality 密钥、订阅路径或 Key。
 4. **证书必须是 Let's Encrypt 签发、浏览器信任的 IP 证书。** 申请失败就停下来解决（通常是服务商安全组没放行 TCP 80），绝不改用自签名证书继续。
@@ -121,24 +121,21 @@ bash "$R" 名称 verify --full
 
    超时说明用户当前网络到这个 IP 不通，见 troubleshooting 的"国内连不上"。
 
-4. 用简短的话告诉用户：
-   - 以后用 `ssh 名称` 登录；
-   - 登录信息文件的路径（让用户自己打开，你不要读出来）；
-   - 出差住处有可用网口且允许接个人路由器时，推荐带 NanoPi R4S 和无线路由器，不再推荐 Clash Verge Rev。请用户先跟着 [R4S 图文教程](https://vps.xiaoxiaodong.ai/howto/r4s/)下载两个文件。先把 R4S.zip 解压，用 Etcher 把 R4S.img 写入一张可以清空的 TF 卡。新系统开机后由用户自己登录，在「恢复配置」上传未解压的 R4S-setup.tar.gz。设置包只用于刚装好配套系统的 NanoPi R4S。请用户自己用浏览器打开桌面文件里 **OpenClash / Mihomo (Clash YAML)** 那行的网址，下载 YAML。重启后在自己的网络上试接，只连自己的电脑。确认能上网，再按[操作图](https://vps.xiaoxiaodong.ai/howto/openclash/)上传自己的 YAML，点「切换并启用」。等用户确认 OpenClash 显示「运行中」，再提醒用户自己到「系统 → 管理权 → 路由器密码」改好 R4S 的登录密码并验证。不要询问密码。只有需要定时更新时才改用订阅网址。请用户退出电脑上的代理软件、关掉浏览器代理扩展、断开个人 VPN，再给 ChatGPT 发一条消息。打不开或收不到回复时，建议用户自己在 R4S 后台点「系统 → 重启 → 执行重启」，重启一次软路由，等 OpenClash 显示「运行中」再试。确认能正常对话后，再建议用户彻底卸载电脑上的 Clash Verge Rev 等个人代理软件、删除浏览器代理扩展。保留 R4S 上的 OpenClash。
-   - 没有可用网口或没带软路由，需要单独连接时，iPhone 用 Shadowrocket，电脑可用 v2rayN，均导入 **Shadowrocket** 那行的节点订阅。安卓 FlClash 用 Clash YAML。
-   - CLIProxyAPI 现在是空的，要在管理中心添加自己的上游账号或供应商 Key；
-   - 导入后打开 [网络自检站](https://check.xiaoxiaodong.ai/)（网络自检，自动开始，十几秒出总分），看网络像不像一个洛杉矶本地用户：DNS、WebRTC 没泄露且能查到 IP，出口在洛杉矶、是 DMIT 或搬瓦工，ChatGPT 和 Claude 都能打开（走不走同一个节点都行），时区洛杉矶、第一语言英语，IPv6 已禁用，定位已关闭（用户自己点确认）。100 分是「无懈可击」；没过的项下面写着 Mac 和 Windows 的改法。泄露最要紧。不要拿风险分或别的网站的「信任评分」劝用户退掉重买；要出差的话，出发前在手机和电脑上都测一遍。
-   - 出差到了地方，每连一个新 Wi-Fi，先用 [网络自检站](https://check.xiaoxiaodong.ai) 测一遍再登录、付款；
-   - 用户需要帮助检查电脑上的时区、浏览器语言和 IPv6 时，可以用同一项目里的 `skills/fengge-computer`（测试中）。先确认电脑通过软路由或本机客户端联网。
-   - 软路由怎么接、怎么检查泄露、AI 接口怎么用，都有图文教程：[操作图解](https://vps.xiaoxiaodong.ai)。
+4. 向用户交付以下信息，不要读取或复述已导出的凭据。
+
+   - 告诉用户 SSH 别名和登录信息文件的本地路径。以后使用 `ssh 名称` 登录。
+   - 请用户本人在文件中找到相应的订阅地址。电脑首选 Clash Verge Rev，安卓使用 FlClash，两者导入 **Clash YAML** 并选「规则」模式。iPhone、iPad 的 Shadowrocket 和电脑上的 v2rayN 导入 **Shadowrocket** 节点订阅。
+   - 对照[客户端指南](../../docs/客户端与使用建议.md)，逐台检查实际连接和出口。不要索取订阅地址或带有凭据的截图，不要把服务端验收通过当成客户端已验证。
+   - 用户需要进一步排查本机网络时，可以使用[电脑助手](../fengge-computer/SKILL.md)。先检查，等用户同意后再修改设置。
+   - CLIProxyAPI 初始没有上游账号。需要使用时，由用户本人在管理中心添加允许此类接入的账号或供应商 Key。
 
 ## 以后的复核和维护
 
-用户说"帮我检查一下 ssh 名称 这台服务器"时：先 `bash "$R" 名称 upload`，再 `bash "$R" 名称 verify --full`，只读复核，有问题再按对应阶段修。
+用户只要求检查时，若现有部署工具完整，运行 `bash "$R" 名称 verify --full`。工具缺失时，先说明 `upload` 会替换服务器上的部署工具目录，获得同意后再上传。先报告未通过的检查和影响，经用户确认后再修复。
 
 用户说换了 CLIProxyAPI 的 API Key、要重新保存登录信息时：先 `bash "$R" 名称 upload`，再 `bash "$R" 名称 save`（原来用的语言就带上 `--lang`）。导出和自检都按服务器上 CLIProxyAPI 配置里现在的 Key，不按安装时生成的那把。
 
 - CLIProxyAPI 和管理中心每 30 分钟自动检查新版：SHA-256 校验 → 等到没有在途请求的空闲时刻（最多推迟 24 小时）→ 原子替换并重启（约 1 秒）→ 健康检查 → 失败自动回滚，同一坏版本 24 小时内不重试。日志：`journalctl -u cliproxy-auto-update`。
 - 3x-ui 和 Xray **不自动升级**。
-- 用户说检测网站提示 **WebRTC 泄露** 时，先确认连接方式。请用户本人检查网关、OpenClash 的 UDP 转发和分流规则。电脑单独连接时检查客户端的 TUN 模式。按 [WebRTC 排查](https://vps.xiaoxiaodong.ai/howto/webrtc-leak/) 复测，不要禁用或限制 WebRTC。
+- 如果浏览器出口与预期不一致，先看客户端的连接与规则记录，再按[出口、DNS 与 WebRTC 排查](../../docs/Clash-Verge-WebRTC泄露修复手册.md)复测。
 - 服务器上的工具副本在 `/opt/xxd-vps/tool/`，命令 `xxd-vps verify` / `xxd-vps backup` 可直接在服务器上运行。

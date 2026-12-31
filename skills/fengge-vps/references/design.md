@@ -5,7 +5,7 @@
 ## 整体结构
 
 ```
-你的电脑 / 手机 / 路由器
+你的电脑 / 手机
   ├─ Clash 订阅 ─────────── HTTPS 2096 ─ Nginx ─ 订阅中间层(2097) ─ 3x-ui 订阅(2095)
   ├─ Shadowrocket 订阅 ──── HTTPS 2096 ─ 同上
   ├─ 规则文件 ───────────── HTTPS 2096 /rules/ ─ Nginx 直接读本机规则镜像
@@ -54,7 +54,7 @@
 
 - 3x-ui 固定 **v3.8.5**，Xray 内核固定 **v26.7.28**，都用 SHA-256 校验安装包。
 - 3x-ui 自带的新版 Xray（26.9.x 起）会拒绝不带 ML-KEM 的 TLS ClientHello，**Shadowrocket 因此连不上**。26.7.28 已在生产环境同时验证过 Shadowrocket 和 Mihomo。
-- 3x-ui 和 Xray 都不自动升级。要升级，先在一台测试机上用真实的 Shadowrocket、OpenClash 实测，再改脚本里的版本号和校验值。
+- 3x-ui 和 Xray 都不自动升级。要升级，先在一台测试机上用真实的 Shadowrocket、Clash Verge Rev 实测，再改脚本里的版本号和校验值。
 
 ### 两个入口
 
@@ -69,10 +69,10 @@
 
 | 身份 | 用在 | 443 Reality | 2443 TLS |
 | --- | --- | --- | --- |
-| `名称-openclash` | OpenClash、Mihomo | `xtls-rprx-vision` | 不带 flow |
-| `名称-shadowrocket` | Shadowrocket | 不带 flow | 不带 flow |
+| Clash YAML | Clash Verge Rev、FlClash | `xtls-rprx-vision` | 不带 flow |
+| Shadowrocket | Shadowrocket、v2rayN | 不带 flow | 不带 flow |
 
-分开的原因：桌面端和路由器用 vision 流控；Shadowrocket 在生产环境里一直用不带 flow 的身份，单独一套最省心。两套身份有各自的 UUID 和订阅 ID，任何一个泄露都可以单独停掉，不影响另一个。
+Clash YAML 订阅在 Reality 入口启用 vision 流控。Shadowrocket 节点订阅不带 flow。两套身份有各自的 UUID 和订阅 ID，任何一个泄露都可以单独停掉，不影响另一个。
 
 ### IPv4 出站
 
@@ -105,7 +105,7 @@ Clash 订阅自带完整规则（模板在 `scripts/server/files/clash-template.
 
 AI 规则必须排在通用规则前面，否则 Gemini 的登录、静态资源域名可能被分到 Google 或直连组，出口不一致，容易出现"页面打得开但用不了"。
 
-**Google Play 下载。** 国行手机（国内版系统自带 Google 服务）下载应用时，Play 会分配 Google 在北京（`sn-2x3`）、上海（`sn-ni5`）、广州（`sn-j5o`）的缓存节点，地址形如 `rr1---sn-2x3edn7e.xn--ngstr-lra8j.com`，同样的节点也挂在 `gvt1.com`、`googlevideo.com` 和后来新加的 `xn--ngstr-cn-8za9o.com` 下面。这些节点从国内直连正常，从境外服务器连过去，TCP 能通但 TLS 握手没有回应（10-22 实测：路由器直连 204 / 0.2 秒，美国服务器超时）。ACL4SSR 把它们和 Google 其他域名一起送进代理，Play 就一直「等待中」。所以在 Google、YouTube 规则集前面加了：
+**Google Play 下载。** 国行手机（国内版系统自带 Google 服务）下载应用时，Play 会分配 Google 在北京（`sn-2x3`）、上海（`sn-ni5`）、广州（`sn-j5o`）的缓存节点，地址形如 `rr1---sn-2x3edn7e.xn--ngstr-lra8j.com`，同样的节点也挂在 `gvt1.com`、`googlevideo.com` 和后来新加的 `xn--ngstr-cn-8za9o.com` 下面。这些节点从国内直连正常，从境外服务器连过去，TCP 能通但 TLS 握手没有回应。ACL4SSR 把它们和 Google 其他域名一起送进代理，Play 就一直「等待中」。所以在 Google、YouTube 规则集前面加了：
 
 - 一条 `DOMAIN-REGEX`，只让这三个机房的节点直连，和 v2fly 的 `google-play@cn`（[#2436](https://github.com/v2fly/domain-list-community/pull/2436)、[#2468](https://github.com/v2fly/domain-list-community/pull/2468)）一致；`redirector.c.play.google.com` 同样直连；讨论见 [gfwlist #2255](https://github.com/gfwlist/gfwlist/issues/2255)。Play 的商店接口、香港等境外节点照旧走代理。
 - `dl.google.com`、`dl.l.google.com` 走 `GOOGLE-谷歌`：ACL4SSR 的 UnBan、GoogleCN 把它们判成直连，连到国内运营商机房的缓存，部分地区不通（[ACL4SSR #77](https://github.com/ACL4SSR/ACL4SSR/issues/77)）。代价是 Chrome 等 Google 软件的下载也走服务器流量。
@@ -114,7 +114,7 @@ AI 规则必须排在通用规则前面，否则 Gemini 的登录、静态资源
 
 规则顺序以上游规则为基础，再加上面这四条（139 条，27 个规则集）。
 
-**规则文件放在你自己的服务器上**：服务器每天从 ACL4SSR（`Clash/*.list`，转换成规则集格式）、MetaCubeX、misakaio/chnroutes2 的公开地址下载一次（`rule-sources.json`），保存到 `/var/lib/xxd-vps/rules/`，客户端只从 `https://你的IP:2096/rules/` 下载。好处是路由器在国内也不用直连 GitHub；某个上游下载失败时保留上一份，不会出现空规则。部署和验收时还会检查每个规则集声明的格式和文件实际内容一致（上游改过格式时会被发现）。
+**规则文件放在你自己的服务器上**：服务器每天从 ACL4SSR（`Clash/*.list`，转换成规则集格式）、MetaCubeX、misakaio/chnroutes2 的公开地址下载一次（`rule-sources.json`），保存到 `/var/lib/xxd-vps/rules/`，客户端只从 `https://你的IP:2096/rules/` 下载。这样客户端无需直接访问 GitHub；某个上游下载失败时保留上一份，不会出现空规则。部署和验收时还会检查每个规则集声明的格式和文件实际内容一致（上游改过格式时会被发现）。
 
 DNS 使用 fake-ip，国内域名走阿里 / 腾讯 DoH。Grok、x.ai、Muse、ChatGPT、Claude、Gemini 等 87 个 AI 域名单独用 Cloudflare / Google 的 DoH 解析，并开启 `respect-rules`，让这些 DNS 查询本身也按规则走代理，不暴露给本地网络。
 
