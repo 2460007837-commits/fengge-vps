@@ -1249,7 +1249,7 @@ def cmd_verify(a):
     return 1 if failed else 0
 
 
-# ---------------------------------------------------------------- export
+# 订阅与账号导出。输出包含访问凭据，请只保存到自己的受限文件中。
 def cmd_export(a):
     if sys.stdout.isatty() and not a.force:
         die('export 会输出全部密码和 Key，请重定向到本机文件，例如：ssh 别名 "xxd-vps export" > 登录信息.md')

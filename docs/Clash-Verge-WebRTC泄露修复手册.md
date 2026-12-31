@@ -1,4 +1,8 @@
-# Clash Verge Rev 的出口、DNS 与 WebRTC 排查
+# 峰哥 VPS · Clash Verge Rev 网络排查
+
+[客户端配置](客户端与使用建议.md) · [服务器故障排查](../skills/fengge-vps/references/troubleshooting.md)
+
+## 出口、DNS 与 WebRTC
 
 如果浏览器和客户端显示的出口不一致，先确定出现差异的具体请求。每次只调整一个设置，按相同条件复测。请勿把订阅地址、完整 IP、密钥或未脱敏日志发给别人。
 

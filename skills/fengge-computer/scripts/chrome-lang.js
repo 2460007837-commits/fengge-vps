@@ -1,3 +1,4 @@
+// Fengge VPS | Chromium language preferences on macOS. Profiles and read are read-only.
 // osascript -l JavaScript chrome-lang.js profiles <Local State>
 // osascript -l JavaScript chrome-lang.js read  <Preferences>
 // osascript -l JavaScript chrome-lang.js write <Preferences> <fallback language, e.g. zh-CN> --confirm

@@ -3,7 +3,7 @@ name: fengge-computer
 description: 只读检查用户本机的 Mac 或 Windows 网络连接，核对 Clash Verge Rev、v2rayN 等客户端，按需排查网页和应用连接差异。可在明确授权后调整指定浏览器的语言偏好。Use when the user runs /fengge-computer or $fengge-computer or requests a local desktop network check.
 ---
 
-# 峰哥电脑自检
+# 峰哥 VPS · 电脑网络自检
 
 先确认用户遇到问题的设备、应用、当前使用的客户端和预期结果。只处理当前用户指定的电脑，使用用户的语言回复。若所处环境与目标电脑不同，说明限制，不能用另一台机器的状态代替。
 

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Local-only computer check. No network requests.
+# Fengge VPS | macOS client diagnostics. No network requests.
+# Read-only commands
 # status [verge] | preferences | profiles <browser>
 # fix-lang <browser> <folder> --confirm requires explicit consent.
 set -u

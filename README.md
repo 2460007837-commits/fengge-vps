@@ -1,8 +1,8 @@
 # 峰哥 VPS
 
-用 Codex 或 Claude Code 在自己管理的 Debian / Ubuntu VPS 上部署服务，配置客户端并检查运行状态。
+在自己的 Debian 或 Ubuntu 服务器上部署服务，按设备选择客户端，连接后检查网络和服务状态。可使用 Codex 或 Claude Code 完成部署。
 
-[服务器 Skill](skills/fengge-vps/SKILL.md) · [电脑设置 Skill](skills/fengge-computer/SKILL.md) · [设计说明](skills/fengge-vps/references/design.md) · [故障排查](skills/fengge-vps/references/troubleshooting.md)
+[服务器部署](skills/fengge-vps/SKILL.md) · [客户端配置](docs/客户端与使用建议.md) · [电脑自检](skills/fengge-computer/SKILL.md) · [服务架构](skills/fengge-vps/references/design.md) · [故障排查](skills/fengge-vps/references/troubleshooting.md)
 
 > 在全新 VPS 上使用。部署会改动 SSH、防火墙和服务配置。先核对目标服务器，保留服务商控制台的登录方式，避免误操作。已有同方案部署请使用下方的维护流程。
 

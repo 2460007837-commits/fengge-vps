@@ -1,4 +1,5 @@
-# Local-only computer check. No network requests.
+# Fengge VPS | Windows client diagnostics. No network requests.
+# Read-only commands
 # status [verge] | preferences | profiles <browser>
 # fix-lang <browser> <folder> -ConfirmChange requires explicit consent.
 # Keep this file ASCII: Windows PowerShell 5.1 reads files without a BOM in the local code page.
